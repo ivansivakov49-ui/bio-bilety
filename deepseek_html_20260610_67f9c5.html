@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Био-рандомайзер билетов</title>
+    <style>
+        /* Все стили остаются те же, что и в предыдущем ответе, 
+           я не дублирую для краткости. 
+           Скопируйте блок <style> полностью из моего первого сообщения. */
+        body { margin: 0; padding: 0; background: linear-gradient(135deg, #d4e7d4 0%, #b8d4b8 100%); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; user-select: none; }
+        .table { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; padding: 20px; }
+        .ticket-card { width: 200px; height: 270px; background: #fffef0; border: 1px solid #c0b090; border-radius: 4px; box-shadow: 3px 3px 8px rgba(0,0,0,0.2), inset 0 0 15px rgba(255,255,200,0.6); cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 1.2em; color: #5a4a3a; position: relative; }
+        .ticket-card:nth-child(1) { transform: rotate(-2deg); }
+        .ticket-card:nth-child(2) { transform: rotate(1deg); margin-top: -5px; }
+        .ticket-card:nth-child(3) { transform: rotate(2deg); margin-top: -10px; }
+        .ticket-card:hover { transform: scale(1.05) rotate(0deg); box-shadow: 6px 6px 15px rgba(0,0,0,0.3); z-index: 10; }
+        .ticket-icon { font-size: 3em; margin-bottom: 15px; opacity: 0.8; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 100; }
+        .modal.active { display: flex; }
+        .modal-content { background: #fffef7; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 25px; position: relative; }
+        .close-btn { position: absolute; top: 10px; right: 20px; font-size: 2em; cursor: pointer; color: #888; }
+        .close-btn:hover { color: #333; }
+        .question { font-size: 1.3em; font-weight: bold; margin-bottom: 20px; color: #2d4a2d; border-bottom: 2px dashed #aac0aa; padding-bottom: 10px; }
+        .answer-section { margin: 15px 0; }
+        .btn { background: #7fa87f; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 1em; margin: 5px; transition: background 0.2s; }
+        .btn:hover { background: #5b8c5b; }
+        .btn.secondary { background: #c0a060; }
+        .btn.secondary:hover { background: #a08040; }
+        .ready-answer { background: #f0f7e6; border-left: 4px solid #6a8e4a; padding: 15px; margin: 15px 0; display: none; white-space: pre-wrap; font-style: italic; }
+        .notes-area { width: 100%; box-sizing: border-box; margin: 10px 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit; font-size: 1em; min-height: 80px; resize: vertical; background: #fffaf0; }
+        .draw-area { border: 1px solid #aaa; border-radius: 4px; cursor: crosshair; background: white; display: block; margin: 10px 0; }
+        .tools { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+        .tools button { font-size: 0.85em; padding: 5px 12px; }
+        .next-ticket-btn { display: block; margin: 20px auto 0 auto; }
+        @media (max-width: 600px) { .ticket-card { width: 140px; height: 200px; font-size: 1em; } }
+    </style>
+</head>
+<body>
+<div class="table">
+    <div class="ticket-card" onclick="openRandomTicket()">
+        <div class="ticket-icon">🎟️</div>
+        Билет №1
+    </div>
+    <div class="ticket-card" onclick="openRandomTicket()">
+        <div class="ticket-icon">🎟️</div>
+        Билет №2
+    </div>
+    <div class="ticket-card" onclick="openRandomTicket()">
+        <div class="ticket-icon">🎟️</div>
+        Билет №3
+    </div>
+</div>
+
+<div class="modal" id="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <div class="question" id="questionText"></div>
+        <button class="btn secondary" id="toggleAnswerBtn" onclick="toggleAnswer()">Показать готовый ответ</button>
+        <div class="ready-answer" id="readyAnswer"></div>
+        <label style="font-weight:bold;">📝 Мои мысли / конспект:</label>
+        <textarea class="notes-area" id="notes" placeholder="Пишите здесь всё, что нужно для рассказа..."></textarea>
+        <label style="font-weight:bold;">✏️ Быстрый рисунок (схема, задача):</label>
+        <canvas class="draw-area" id="drawCanvas" width="500" height="200"></canvas>
+        <div class="tools">
+            <button onclick="clearCanvas()" class="btn" style="background:#cc6666;">🧽 Очистить</button>
+            <span style="font-size:0.9em; margin-left:10px;">🖱️ Рисуйте мышью (зажав кнопку)</span>
+        </div>
+        <button class="btn next-ticket-btn" onclick="openRandomTicket()">🎲 Следующий случайный билет</button>
+    </div>
+</div>
+
+<!-- Загружаем билеты из отдельного файла -->
+<script src="tickets.js"></script>
+<script>
+    // Проверяем, что массив tickets определён
+    if (typeof tickets === 'undefined') {
+        alert('Ошибка: не найден файл tickets.js с билетами. Проверьте, что он лежит в той же папке.');
+    }
+
+    let currentTicket = null;
+
+    function getRandomTicket() {
+        const randomIndex = Math.floor(Math.random() * tickets.length);
+        return tickets[randomIndex];
+    }
+
+    function openRandomTicket() {
+        currentTicket = getRandomTicket();
+        document.getElementById('questionText').textContent = currentTicket.question;
+        const answerDiv = document.getElementById('readyAnswer');
+        answerDiv.style.display = 'none';
+        answerDiv.textContent = currentTicket.answer || 'Ответ пока не готов.';
+        document.getElementById('toggleAnswerBtn').textContent = 'Показать готовый ответ';
+        document.getElementById('notes').value = '';
+        clearCanvas();
+        document.getElementById('modal').classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('modal').classList.remove('active');
+    }
+
+    function toggleAnswer() {
+        const answerDiv = document.getElementById('readyAnswer');
+        const btn = document.getElementById('toggleAnswerBtn');
+        if (answerDiv.style.display === 'none' || answerDiv.style.display === '') {
+            answerDiv.style.display = 'block';
+            btn.textContent = 'Скрыть ответ';
+        } else {
+            answerDiv.style.display = 'none';
+            btn.textContent = 'Показать готовый ответ';
+        }
+    }
+
+    // Рисовалка
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+    canvas.addEventListener('mousedown', (e) => {
+        drawing = true;
+        ctx.beginPath();
+        ctx.moveTo(e.offsetX, e.offsetY);
+    });
+    canvas.addEventListener('mousemove', (e) => {
+        if (!drawing) return;
+        ctx.lineTo(e.offsetX, e.offsetY);
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    });
+    canvas.addEventListener('mouseup', () => drawing = false);
+    canvas.addEventListener('mouseleave', () => drawing = false);
+    function clearCanvas() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Закрытие по клику вне окна
+    document.getElementById('modal').addEventListener('click', function(e) {
+        if (e.target === this) closeModal();
+    });
+</script>
+</body>
+</html>
